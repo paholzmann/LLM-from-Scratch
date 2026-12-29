@@ -1,5 +1,8 @@
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
+
+from src.models.attention import MultiHeadAttention
 
 class FeedForward(nn.Module):
     def __init__(
@@ -26,9 +29,45 @@ class FeedForward(nn.Module):
         return self.network(x)
 
 
-x = torch.randn(2, 4, 32)
+class TransformerBlock(nn.Module):
+    def __init__(
+        self,
+        context_size,
+        embedding_dim,
+        num_heads,
+        dropout=0.1
+    ):
+        super().__init__()
+        self.ln1 = nn.LayerNorm(embedding_dim)
+        self.attention = MultiHeadAttention(
+            embedding_dim,
+            num_heads,
+            context_size
+        )
+        self.ln2 = nn.LayerNorm(embedding_dim)
+        self.ffn = FeedForward(
+            embedding_dim
+        )
+        self.dropout = nn.Dropout(dropout)
 
-embedding_dim = 32
-ffn = FeedForward(embedding_dim)
-output = ffn(x)
-print(output)
+    def forward(
+        self,
+        x
+    ):
+        x = (
+            x
+            + self.dropout(
+                self.attention(
+                    self.ln1(x)
+                )
+            )
+        )
+        x = (
+            x
+            + self.dropout(
+                self.ffn(
+                    self.ln2(x)
+                )
+            )
+        )
+        return x
