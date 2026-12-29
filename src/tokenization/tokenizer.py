@@ -2,7 +2,7 @@
 
 class Tokenizer:
     def __init__(self, text):
-        self.chars = sorted(set(text))
+        self.chars = ["<UNK>"] + sorted(set(text))
         self.vocab_size = len(self.chars)
         self.stoi = {
             char: index
@@ -12,9 +12,10 @@ class Tokenizer:
             index: char
             for index, char in enumerate(self.chars)
         }
+        self.unk_id = self.stoi["<UNK>"]
 
     def encode(self, text):
-        return [self.stoi[char] for char in text]
+        return [self.stoi.get(char, self.unk_id) for char in text]
 
     def decode(self, tokens):
         return "".join(self.itos[token] for token in tokens)

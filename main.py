@@ -8,30 +8,26 @@ import torch.nn.functional as F
 from src.models.bigram import BigramLanguageModel
 from src.models.attention import AttentionModel
 import math
+import time
 
 from src.models.transformer import GPT
 
-text = Path("test.txt").read_text(encoding="utf-8")
 
-tokenizer = Tokenizer(text)
+train_text = Path("data/raw/train.txt").read_text(encoding="utf-8")
+val_text = Path("data/raw/val.txt").read_text(encoding="utf-8")
+
+tokenizer = Tokenizer(train_text)
 
 vocab_size = tokenizer.vocab_size
-context_size = 4
-embedding_dim = 32
-batch_size = 32
-epochs = 500
+context_size = 64
+embedding_dim = 64
+batch_size = 16
+max_steps = 5000
+eval_interval = 500
 
-
-train_end = int(len(text) * 0.8)
-val_end = int(len(text) * 0.9)
-
-train_text = text[:train_end]
-val_text = text[train_end:val_end]
-test_text = text[val_end:]
 
 train_tokens = tokenizer.encode(train_text)
 val_tokens = tokenizer.encode(val_text)
-test_tokens = tokenizer.encode(test_text)
 
 
 train_dataset = TextDataset(
@@ -41,11 +37,6 @@ train_dataset = TextDataset(
 
 val_dataset = TextDataset(
     tokens=val_tokens,
-    context_size=context_size
-)
-
-test_dataset = TextDataset(
-    tokens=test_tokens,
     context_size=context_size
 )
 
@@ -62,31 +53,10 @@ val_loader = DataLoader(
     shuffle=False
 )
 
-test_loader = DataLoader(
-    dataset=test_dataset,
-    batch_size=batch_size,
-    shuffle=False
-)
-
 
 x_train, y_train = next(iter(train_loader))
 x_val, y_val = next(iter(val_loader))
-x_test, y_test = next(iter(test_loader))
 
-
-tok_emb = nn.Embedding(
-    vocab_size,
-    embedding_dim
-)
-pos_emb = nn.Embedding(
-    context_size,
-    embedding_dim
-)
-lm_head = nn.Linear(
-    embedding_dim,
-    vocab_size,
-    bias=False
-)
 
 
 model = GPT(
@@ -94,15 +64,12 @@ model = GPT(
     context_size=context_size,
     embedding_dim=embedding_dim,
     num_heads=4,
-    num_layers=4,
+    num_layers=2,
     dropout=0.1
 )
 
 optimizer = torch.optim.AdamW(
-    list(model.parameters())
-    + list(tok_emb.parameters())
-    + list(pos_emb.parameters())
-    + list(lm_head.parameters()),
+    list(model.parameters()),
     lr=0.001
 )
 
@@ -123,15 +90,31 @@ def evaluate():
     perplexity = math.exp(avg_loss)
     return avg_loss, perplexity
 
-def train():
+@torch.no_grad()
+def generate_text(prompt, max_new_tokens=200):
+    model.eval()
+
     context = torch.tensor(
-        tokenizer.encode("Every"),
+        tokenizer.encode(prompt),
         dtype=torch.long
     ).unsqueeze(0)
-    for epoch in range(epochs):
-        model.train()
-        total_loss = 0
-        total_tokens = 0
+
+    generated = model.generate(
+        context,
+        max_new_tokens=max_new_tokens
+    )
+
+    return tokenizer.decode(
+        generated[0].tolist()
+    )
+
+def train():
+    global_step = 0
+    total_loss = 0
+    total_tokens = 0
+    start_time = time.perf_counter()
+    model.train()
+    while global_step < max_steps:
 
         for x, y in train_loader:
 
@@ -142,41 +125,39 @@ def train():
             loss.backward()
 
             optimizer.step()
+            global_step += 1
 
             total_loss += loss.item() * y.numel()
             total_tokens += y.numel()
 
-        avg_loss = total_loss / total_tokens
+            avg_loss = total_loss / total_tokens
 
-        if (epoch + 1) % 20 == 0:
-            val_loss, perplexity = evaluate()
+            if global_step % eval_interval == 0:
+                train_loss = total_loss / total_tokens
 
-            print(f"Epoch: {epoch}")
-            print(f"Validation Loss: {val_loss:.4f}")
-            print(f"Perplexity: {perplexity:.4f}")
+                val_loss, perplexity = evaluate()
 
-            with torch.no_grad():
-                generated = model.generate(
-                    context,
-                    max_new_tokens=200
+                elapsed = time.perf_counter() - start_time
+
+                print(f"Step: {global_step}/{max_steps}")
+                print(f"Train Loss: {train_loss:.4f}")
+                print(f"Val Loss: {val_loss:.4f}")
+                print(f"Perplexity: {perplexity:.4f}")
+                print(f"Elapsed: {elapsed:.2f}s")
+
+                print(
+                    generate_text("Once upon a time")
                 )
-                print(tokenizer.decode(generated[0].tolist()))
-                print("-" * 50)
+
+                print("-" * 60)
+
+                total_loss = 0
+                total_tokens = 0
+
+                model.train()
+
+            if global_step >= max_steps:
+                break
     return avg_loss
 
 train()
-
-prompt = text[:1]
-input_tokens = tokenizer.encode(prompt)
-x = torch.tensor(
-    [input_tokens],
-    dtype=torch.long
-)
-
-generated_tokens = model.generate(
-    x,
-    max_new_tokens=200
-)
-generated_text = tokenizer.decode(
-    generated_tokens[0].tolist()
-)
