@@ -18,11 +18,3 @@ class Tokenizer:
 
     def decode(self, tokens):
         return "".join(self.itos[token] for token in tokens)
-
-
-if __name__ == "__main__":
-    tokenizer = Tokenizer("Hello World!")
-    tokens = tokenizer.encode("Hello")
-    print(tokens)
-    print(tokenizer.decode(tokens))
-    print(tokenizer.vocab_size)

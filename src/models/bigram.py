@@ -11,6 +11,7 @@ class BigramLanguageModel(nn.Module):
     ):
         super().__init__()
         self.vocab_size = vocab_size
+        self.context_size = context_size
         self.embedding_dim = embedding_dim
         self.token_embedding = nn.Embedding(
             vocab_size,
@@ -28,7 +29,7 @@ class BigramLanguageModel(nn.Module):
     def forward(
         self,
         x,
-        targets
+        targets=None
     ):
         B, T = x.shape
         positions = torch.arange(T, device=x.device)
@@ -36,20 +37,36 @@ class BigramLanguageModel(nn.Module):
         pos_emb = self.position_embedding(positions)
         hidden = tok_emb + pos_emb
         logits = self.lm_head(hidden)
-        B, T, V = logits.shape
-        loss = F.cross_entropy(
-            logits.reshape(B * T, V),
-            targets.reshape(B * T)
-        )
+        loss = None
+        if targets is not None:
+            B, T, V = logits.shape
+            loss = F.cross_entropy(
+                logits.reshape(B * T, V),
+                targets.reshape(B * T)
+            )
         return logits, loss
 
-model = BigramLanguageModel(
-    vocab_size=100,
-    context_size=8,
-    embedding_dim=32
-)
-x = torch.randint(0, 100, (4, 8))
-targets = torch.randint(0, 100, (4, 8))
-logits, loss = model(x, targets)
-print(logits)
-print(loss)
+    @torch.no_grad()
+    def generate(
+        self,
+        x,
+        max_new_tokens
+    ):
+        self.eval()
+        for _ in range(max_new_tokens):
+            x_context = x[:, -self.context_size:]
+            logits, _ = self(x_context)
+            logits = logits[:, -1, :]
+            probs = F.softmax(
+                logits,
+                dim=-1
+            )
+            next_token = torch.multinomial(
+                probs,
+                num_samples=1
+            )
+            x = torch.cat(
+                (x, next_token),
+                dim=1
+            )
+        return x
