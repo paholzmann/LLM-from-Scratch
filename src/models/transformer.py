@@ -114,6 +114,8 @@ class GPT(nn.Module):
             bias=False
         )
 
+        self.apply(self._init_weights)
+
     def forward(
         self,
         x,
@@ -160,3 +162,24 @@ class GPT(nn.Module):
                 dim=1
             )
         return x
+
+
+    def _init_weights(
+        self,
+        module
+    ):
+        if isinstance(module, nn.Linear):
+            nn.init.normal_(
+                module.weight,
+                mean=0.0,
+                std=0.02
+            )
+            if module.bias is not None:
+                nn.init.zeros_(module.bias)
+
+        elif isinstance(module, nn.Embedding):
+            nn.init.normal_(
+                module.weight,
+                mean=0.0,
+                std=0.02
+            )
