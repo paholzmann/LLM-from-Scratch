@@ -4,8 +4,6 @@ from pathlib import Path
 
 from src.inference.model_loader import ModelLoader
 
-model_dir = Path("artifacts/gpt-test")
-
 class Generator:
     def __init__(
         self,
@@ -158,16 +156,3 @@ class Generator:
         return self.tokenizer.decode(
             x[0].tolist()
         )
-    
-generator = Generator(
-    model_dir
-)
-
-text = generator.generate(
-    prompt="Once upon a time",
-    max_new_tokens=500,
-    temperature=0.7,
-    top_k=10,
-    top_p=0.9
-)
-print(text)
