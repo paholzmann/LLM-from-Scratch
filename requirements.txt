@@ -2,3 +2,5 @@ pandas
 numpy
 torch
 datasets
+fastapi
+uvicorn

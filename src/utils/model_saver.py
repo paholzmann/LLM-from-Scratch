@@ -32,8 +32,8 @@ class ModelSaver:
         tokenizer,
         model_dir: Path
     ):
-        with open(model_dir / "tokenizer.json", "w") as f:
-            json.dump(tokenizer.stoi, f, ensure_ascii=False, indent=4)
+        with open(model_dir / "tokenizer.json", "w", encoding="utf-8") as f:
+            json.dump(tokenizer.stoi, f, ensure_ascii=True, indent=4)
 
     def save_metrics(
         self,
