@@ -20,5 +20,5 @@ def download_stories(split, limit, filename):
     print(f"Size: {path.stat().st_size / 1024:.2f} KB")
 
 
-download_stories("train", 100, "data/raw/train.txt")
-download_stories("validation", 20, "data/raw/val.txt")
+download_stories("train", 50000, "data/raw/train_50000.txt")
+download_stories("validation", 2000, "data/raw/val_2000.txt")
